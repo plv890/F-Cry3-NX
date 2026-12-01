@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.1.0 (2026-12-01)
+## v1.1 (2026-12-01)
 
 Everything listed under v1.0.1 below (that version was never released separately), plus:
 

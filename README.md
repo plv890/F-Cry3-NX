@@ -27,13 +27,17 @@ model and setup. Overclocking is at your own risk: it raises heat and battery dr
 
 Why the CPU matters most:
 
-- The game was compiled for the Xbox 360's 3.2 GHz CPU. On the Switch, every guest instruction plus the work of
-  translating the Xbox 360 GPU command stream (Xenos) to the Switch GPU runs on the Switch CPU cores. The frame rate
-  is limited by CPU **clock speed** (how fast one thread runs) more than by total compute: the render thread and the
-  game's own threads are serial chains of work, so spare cores or GPU headroom do not help much.
-- In our measurements, CPU and GPU each take about 40 ms per frame in busy scenes, and driving is CPU bound.
-  Raising only the GPU clock, or lowering the resolution, gives little.
-- CPU-side optimizations are ongoing. There is no promise of a fixed frame rate or a date.
+- The frame rate is limited mainly by single-core CPU speed, not by the number of cores. Most of the work runs as
+  serial chains on a few threads: the recompiled game logic and the thread that translates Xbox 360 GPU commands into
+  Switch draw calls. Every Switch has the same CPU cores, so raising the CPU clock is the only way to speed these
+  threads up. RAM clock matters too, because the port copies a lot of vertex data every frame.
+- The GPU often waits for the CPU, so extra GPU clock or a lower resolution gives little. Driving is the most
+  CPU-bound case.
+- Spreading this work across more cores is part of the ongoing CPU optimization: some of it already runs on worker
+  threads, and splitting the main rendering thread into a two-stage pipeline is in testing. The game issues GPU
+  commands in a strict order, each depending on the state left by the previous one, so this work can only be split
+  into stages, not simply spread over all cores, and the gain is not yet measured. There is no promise of a fixed
+  frame rate or a date.
 
 **First visit stutter is expected.** The first time a location, effect or cutscene is seen, the console compiles
 the shaders it needs, which causes stutter and FPS drops on that first pass. This cannot be avoided in the port. The

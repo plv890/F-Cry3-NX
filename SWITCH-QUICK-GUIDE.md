@@ -2,7 +2,7 @@
 
 ## Before you start
 
-This guide is for **v1.1** (`F-Cry3-NX-v1.1.zip`).
+This guide is for **v1.2** (`F-Cry3-NX-v1.2.zip`).
 Owner reports the release setup has been tested on their console; no independent clean-install validation across other hardware.
 A full playthrough has not been independently verified; 30 FPS is not guaranteed.
 

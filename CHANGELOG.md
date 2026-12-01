@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.2 (2026-12-01)
+
+- **Performance:** new `fc3_dk_frame_batch` (on in the release TOML) skips repeated ring-thread preparation for draws
+  that reuse the previous draw's vertex layout and material: the manual vertex-fetch table is built once per layout,
+  identical buffer bindings are not re-issued, and runs of shader/fetch constants are written in one loop.
+- Measured: no regression in the owner's play test on a Switch; it may smooth FPS drops in static scenes (villages,
+  interiors). The FPS/CPU gain has not been measured. Set `fc3_dk_frame_batch = false` to get the old path.
+- Diagnostic: `fc3_dk_frame_family_period = N` logs the four costliest VS/PS pairs every N frames (0 = off).
+- Includes all fixes of v1.1 (same shader library).
+
 ## v1.1 (2026-12-01)
 
 Everything listed under v1.0.1 below (that version was never released separately), plus:

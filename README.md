@@ -1,6 +1,6 @@
 # F-Cry3-NX
 
-Version v1.1
+Version v1.2
 
 An unofficial, non-commercial port of the Xbox 360 version of Far Cry 3 to the Nintendo Switch, made by static
 recompilation with [ReXGlue](https://github.com/rexglue/rexglue-sdk) and drawn with a deko3d renderer. It is not an emulator.
@@ -63,7 +63,7 @@ Captured on a Switch on builds from 12 to 21 November 2026: the picture may diff
 ## Download and install
 
 Download from [F-Cry3-NX Releases](https://github.com/plv890/F-Cry3-NX/releases).
-The package is named `F-Cry3-NX-v1.1.zip`. Keep the documented `switch/fc3-nx/` SD paths unchanged.
+The package is named `F-Cry3-NX-v1.2.zip`. Keep the documented `switch/fc3-nx/` SD paths unchanged.
 
 The archive contains:
 

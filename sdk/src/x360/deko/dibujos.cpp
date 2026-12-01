@@ -71,6 +71,14 @@ REXCVAR_DEFINE_INT32(nfsmw_dk_sombras_sesgo_pitch, 1600, "NFSMW",
 // ((-0.694,-0.719,0),(0.719,-0.694,0),(0,0,1)), read as now the third row is (0,0,0) -> objects flattened into the
 // giant flat triangles. The 16-bit index path already takes the high half first for these words. Fixed by composing
 // the swap into the element's g_InputRemap code (no shader change).
+// fc3-switch perf 2026-12-01 (Codex + Claude): ring-thread work per draw for repeated layouts and materials.
+REXCVAR_DEFINE_BOOL(fc3_dk_frame_batch, false, "fc3 enhancements",
+                    "Reuse prepared vertex layouts, material fetch checks and buffer bindings between draws")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+REXCVAR_DEFINE_INT32(fc3_dk_frame_family_period, 0, "fc3 enhancements",
+                    "Sample ring recording time by VS/PS family every N frames; 0 disables")
+    .range(0, 100000);
+
 REXCVAR_DEFINE_BOOL(fc3_dk_mitades_8in32, false, "fc3 enhancements",
                     "deko3d EXPERIMENT: 16-bit vertex components in k8in32 words: X from the high half (swap X/Y, Z/W)");
 // M1 run (2026-11-08): fc3_dk_mitades_8in32 on ALL k8in32 16-bit elements exploded almost every mesh -> the low-half
@@ -1060,6 +1068,11 @@ bool RenderDk::CalcularEntrada(const PeticionDibujo& p, EntradaVerticesDk& entra
       return Rechazar(25, "stream de vertices sin zancada");
     }
     entrada.estado_bufers[b] = {e.indice_cero ? 0u : e.zancada, 0};
+  }
+  if (REXCVAR_GET(fc3_dk_frame_batch) && !entrada.manuales.empty()) {
+    auto prepared = std::make_unique<EntradaVerticesDk::PreparedManual>();
+    if (prepared->plan.prepare(entrada.manuales, entrada.ranuras_manuales, RemapeoMitades))
+      entrada.prepared = std::move(prepared);
   }
   return true;
 }
@@ -2193,12 +2206,16 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
       texturas_previas_.generacion == generacion_texturas_ && fotograma_ <= texturas_previas_.valido_hasta &&
       !texturas_previas_.toca_coches && texturas_previas_.dir_coches == dir_coches) {
     bool iguales = true;
-    for (const SamplerShader& sampler : ps->samplers) {
-      if (sampler.registro < 16 &&
-          std::memcmp(texturas_previas_.fetch.data() + sampler.registro * 6, r + kRegFetch + uint32_t(sampler.registro) * 6,
-                      sizeof(uint32_t) * 6) != 0) {
-        iguales = false;
-        break;
+    if (REXCVAR_GET(fc3_dk_frame_batch)) {
+      iguales = same_sampler_words(texturas_previas_.sampler_slots, texturas_previas_.fetch.data(), r + kRegFetch);
+    } else {
+      for (const SamplerShader& sampler : ps->samplers) {
+        if (sampler.registro < 16 &&
+            std::memcmp(texturas_previas_.fetch.data() + sampler.registro * 6, r + kRegFetch + uint32_t(sampler.registro) * 6,
+                        sizeof(uint32_t) * 6) != 0) {
+          iguales = false;
+          break;
+        }
       }
     }
     if (iguales) {
@@ -2286,6 +2303,11 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
       const float inv[2] = {cache.ancho ? 1.0f / float(cache.ancho) : 0.0f,
                             cache.alto ? 1.0f / float(cache.alto) : 0.0f};
       std::memcpy(compartidas + kPalabraInvTamano + sampler.registro * 2, inv, sizeof(inv));
+    }
+    if (texturas_previas_.ps != ps) {
+      texturas_previas_.sampler_slots = 0;
+      for (const auto& sampler : ps->samplers)
+        if (sampler.registro < 16) texturas_previas_.sampler_slots |= 1u << sampler.registro;
     }
     texturas_previas_.ps = ps;
     texturas_previas_.trabajo = trabajo_;
@@ -2669,6 +2691,12 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
     }
   }
   nucleo_.InvalidarCodigoSiHaceFalta();  // code copied in the middle of a frame (rex/ui/deko3d/nucleo.h)
+  static const bool batch = REXCVAR_GET(fc3_dk_frame_batch);
+  if (batch && (!g_.valido || g_.bindings_pass != g_.pase_serie || vs != g_.vs || fs != g_.ps ||
+                entrada != g_.entrada || rectangulos != g_.gs)) {
+    g_.vertex_bindings.valid = g_.storage_bindings.valid = 0;
+    g_.bindings_pass = g_.pase_serie;
+  }
   if (vs != g_.vs || fs != g_.ps || rectangulos != g_.gs) {
     if (rectangulos) {
       const DkShader* shaders[3] = {vs, &gs_rectangulos_, fs};
@@ -2962,7 +2990,8 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
   // overwrites them and the GPU reads that command's header as data (the console's GPU method error of 2026-10-09,
   // HowToDeko3d.md, section 6, item 17). With one buffer, the 5 reserved words leave room for the sixth.
   for (size_t b = 0; b < entrada->enlaces.size(); ++b) {
-    dkCmdBufBindVtxBuffers(cmd, uint32_t(b), &bufers[b], 1);
+    if (!batch || g_.vertex_bindings.changed(b, bufers[b].addr, bufers[b].size))
+      dkCmdBufBindVtxBuffers(cmd, uint32_t(b), &bufers[b], 1);
   }
   // The fetches the shader does itself (EntradaVerticesDk::manuales): each buffer whole, as a storage buffer (its
   // words in host order, as the vertex buffers), and the descriptors in uniform buffer 3 of the vertex stage.
@@ -2982,39 +3011,62 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
       }
       CopiarVertices(TrabajoCopia{memoria_->TranslatePhysical(uint32_t(direccion)), s.cpu, bytes / 4,
                                   static_cast<xenos::Endian>(d1 & 0x3)});
-      dkCmdBufBindStorageBuffer(cmd, DkStage_Vertex, uint32_t(b), s.gpu, bytes);
+      if (!batch || g_.storage_bindings.changed(b, s.gpu, bytes))
+        dkCmdBufBindStorageBuffer(cmd, DkStage_Vertex, uint32_t(b), s.gpu, bytes);
     }
-    const deko::Subida descriptores = nucleo_.Reservar(512, DK_UNIFORM_BUF_ALIGNMENT);
-    if (!descriptores) {
-      return Rechazar(13, "sin sitio en el anillo de subida");
+    const bool diagnostic = (p.vs->numero == 1051 || p.vs->numero == 1632) && fotograma_ % 1000 == 0;
+    if (entrada->prepared && !diagnostic) {
+      // fc3_dk_frame_batch: the table built in CalcularEntrada; only the 8in32 component swaps follow the live fetch words.
+      const auto& prepared = *entrada->prepared;
+      unsigned swapped = 0;
+      if (prepared.plan.count && (REXCVAR_GET(fc3_dk_mitades_8in32) || MitadesManualActivas(fotograma_))) {
+        for (size_t b = 0; b < entrada->ranuras_manuales.size(); ++b) {
+          const uint32_t fetch = r[kRegFetch + entrada->ranuras_manuales[b] * 2 + 1];
+          if ((fetch & 3) == uint32_t(xenos::Endian::k8in32)) swapped |= 1u << b;
+        }
+      }
+      if (!prepared.address || prepared.upload_work != trabajo_ || prepared.swapped != swapped) {
+        const auto upload = nucleo_.Reservar(512, DK_UNIFORM_BUF_ALIGNMENT);
+        if (!upload) return Rechazar(13, "sin sitio en el anillo de subida");
+        prepared.plan.write(upload.cpu, swapped);
+        prepared.address = upload.gpu;
+        prepared.upload_work = trabajo_;
+        prepared.swapped = swapped;
+      }
+      dkCmdBufBindUniformBuffer(cmd, DkStage_Vertex, 3, prepared.address, 512);
+    } else {
+      const deko::Subida descriptores = nucleo_.Reservar(512, DK_UNIFORM_BUF_ALIGNMENT);
+      if (!descriptores) {
+        return Rechazar(13, "sin sitio en el anillo de subida");
+      }
+      std::array<uint32_t, 128> v{};
+      for (const EntradaVerticesDk::Manual& m : entrada->manuales) {
+        if (m.k >= 32) {
+          continue;
+        }
+        uint32_t b = 0;
+        while (entrada->ranuras_manuales[b] != m.ranura) {
+          ++b;
+        }
+        v[m.k * 4 + 0] = b | (m.formato << 8) | (uint32_t(m.con_signo) << 16) | (uint32_t(m.entero) << 17);
+        v[m.k * 4 + 1] = m.offset;
+        v[m.k * 4 + 2] = m.zancada;
+        v[m.k * 4 + 3] = m.remapeo;
+        // fc3-switch 2026-11-08 DIAGNOSTIC: VS 1051's own fetches (descriptor k, fetch slot, endian, format, offset,
+        // stride, remap code) every 1000 frames.
+        if ((p.vs->numero == 1051 || p.vs->numero == 1632) && (fotograma_ % 1000) == 0) {
+          REXLOG_INFO("[vs1051m] vs {} frame {} k {} slot {} endian {} fmt {} off {} stride {} remap {:03X} signed {} int {} c16 {}",
+                      p.vs->numero, fotograma_, m.k, m.ranura, r[kRegFetch + m.ranura * 2 + 1] & 0x3, m.formato, m.offset, m.zancada,
+                      m.remapeo, m.con_signo, m.entero, m.componentes16);
+        }
+        if (m.componentes16 && (REXCVAR_GET(fc3_dk_mitades_8in32) || MitadesManualActivas(fotograma_)) &&
+            static_cast<xenos::Endian>(r[kRegFetch + m.ranura * 2 + 1] & 0x3) == xenos::Endian::k8in32) {
+          v[m.k * 4 + 3] = RemapeoMitades(m.remapeo, m.componentes16);
+        }
+      }
+      std::memcpy(descriptores.cpu, v.data(), sizeof(v));
+      dkCmdBufBindUniformBuffer(cmd, DkStage_Vertex, 3, descriptores.gpu, 512);
     }
-    std::array<uint32_t, 128> v{};
-    for (const EntradaVerticesDk::Manual& m : entrada->manuales) {
-      if (m.k >= 32) {
-        continue;
-      }
-      uint32_t b = 0;
-      while (entrada->ranuras_manuales[b] != m.ranura) {
-        ++b;
-      }
-      v[m.k * 4 + 0] = b | (m.formato << 8) | (uint32_t(m.con_signo) << 16) | (uint32_t(m.entero) << 17);
-      v[m.k * 4 + 1] = m.offset;
-      v[m.k * 4 + 2] = m.zancada;
-      v[m.k * 4 + 3] = m.remapeo;
-      // fc3-switch 2026-11-08 DIAGNOSTIC: VS 1051's own fetches (descriptor k, fetch slot, endian, format, offset,
-      // stride, remap code) every 1000 frames.
-      if ((p.vs->numero == 1051 || p.vs->numero == 1632) && (fotograma_ % 1000) == 0) {
-        REXLOG_INFO("[vs1051m] vs {} frame {} k {} slot {} endian {} fmt {} off {} stride {} remap {:03X} signed {} int {} c16 {}",
-                    p.vs->numero, fotograma_, m.k, m.ranura, r[kRegFetch + m.ranura * 2 + 1] & 0x3, m.formato, m.offset, m.zancada,
-                    m.remapeo, m.con_signo, m.entero, m.componentes16);
-      }
-      if (m.componentes16 && (REXCVAR_GET(fc3_dk_mitades_8in32) || MitadesManualActivas(fotograma_)) &&
-          static_cast<xenos::Endian>(r[kRegFetch + m.ranura * 2 + 1] & 0x3) == xenos::Endian::k8in32) {
-        v[m.k * 4 + 3] = RemapeoMitades(m.remapeo, m.componentes16);
-      }
-    }
-    std::memcpy(descriptores.cpu, v.data(), sizeof(v));
-    dkCmdBufBindUniformBuffer(cmd, DkStage_Vertex, 3, descriptores.gpu, 512);
   }
   cortar_etapa(3);
   DkGpuAddr dir_indices = 0;
@@ -3347,7 +3399,29 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
   }
   ++dibujados_;
   cortar_etapa(5);
-  ns_grabando_ += deko::AhoraNs() - inicio_ns - (nucleo_.NsEsperandoValla() - espera_inicio_ns);
+  const uint64_t record_ns = deko::AhoraNs() - inicio_ns - (nucleo_.NsEsperandoValla() - espera_inicio_ns);
+  ns_grabando_ += record_ns;
+  static const unsigned family_period = REXCVAR_GET(fc3_dk_frame_family_period);
+  if (family_period) {
+    // DIAGNOSTIC (fc3_dk_frame_family_period): the four most expensive VS/PS pairs of the sampled frame, logged at the
+    // first draw of the next frame.
+    if (family_frame_ != fotograma_) {
+      for (unsigned rank = 0; !family_cost_.empty() && rank < 4; ++rank) {
+        const auto top = std::max_element(family_cost_.begin(), family_cost_.end(),
+            [](const auto& a,const auto& b) { return a.second.ns < b.second.ns; });
+        REXLOG_INFO("[frame-family] frame={} vs={} ps={} draws={} ring_us={}", family_frame_,
+                    top->first.first, top->first.second, top->second.draws, top->second.ns / 1000);
+        family_cost_.erase(top);
+      }
+      family_cost_.clear();
+      family_frame_ = fotograma_;
+    }
+    if (fotograma_ % family_period == 0) {
+      auto& f = family_cost_[{p.vs->numero, ps ? uint32_t(ps->numero) : UINT32_MAX}];
+      f.ns += record_ns;
+      ++f.draws;
+    }
+  }
   return true;
 }
 

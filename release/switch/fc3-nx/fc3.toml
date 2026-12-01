@@ -23,6 +23,8 @@ fc3_dk_fetch_misma_posicion = true
 fc3_dk_resueltas_fijas_kb = 1024
 fc3_dk_resueltas_prioridad = true  # 1.0.1: black left hand in caves (sampled small resolves were evicted)
 fc3_dk_niebla_agua_c72 = true  # 1.1: white flash when surfacing (HACK, see CHANGELOG)
+fc3_dk_frame_batch = true  # perf 2026-12-01: reuse per-draw ring preparation for repeated layouts/materials (false = old path)
+fc3_dk_frame_family_period = 0  # DIAGNOSTIC: >0 logs the four costliest VS/PS pairs every N frames
 fc3_dk_lecturas_sincronas_minmax = true
 fc3_dk_exp_adjust_rgba8 = true
 nfsmw_dk_envio_parcial = 32

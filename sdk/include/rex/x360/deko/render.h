@@ -20,6 +20,8 @@
 #pragma once
 
 #include <deko3d.h>
+#include "manual_fetch_plan.h"
+#include "draw_bindings.h"
 #include <rex/x360/shader_entry.h>
 #include <rex/x360/render_hooks.h>
 
@@ -161,6 +163,14 @@ struct EntradaVerticesDk {
     bool con_signo = false, entero = false;
     uint32_t componentes16 = 0;  // fc3_dk_mitades_8in32: 2 or 4 for a 16-bit component format, else 0
   };
+  // fc3_dk_frame_batch: the descriptor table of `manuales`, built once (CalcularEntrada); the GPU copy is reused
+  // within one work slot while the 8in32 swap mask of its buffers is the same.
+  struct PreparedManual {
+    ManualFetchPlan plan;
+    mutable uint64_t upload_work = 0, address = 0;
+    mutable unsigned swapped = 0;
+  };
+  std::unique_ptr<PreparedManual> prepared;
   std::vector<Manual> manuales;
   std::vector<uint32_t> ranuras_manuales;  // storage buffer b reads vertex fetch constant ranuras_manuales[b]
 };
@@ -732,6 +742,9 @@ class RenderDk final : public DestinosNativos {
     std::array<DkResHandle, 32> texturas{};
     uint32_t n_texturas = 0;
     DkGpuAddr ubo[3] = {};
+    DrawBindings<16> vertex_bindings;   // fc3_dk_frame_batch: what was bound last, per slot
+    DrawBindings<4> storage_bindings;
+    uint64_t bindings_pass = UINT64_MAX;
   } g_;
   // The deferred sky: its whole state as the draw left it in g_, and what g_ does not hold.
   struct CieloDk {
@@ -822,7 +835,12 @@ class RenderDk final : public DestinosNativos {
     std::array<uint32_t, 32> inversos{};
     std::array<uint32_t, 2> sesgos{};
     std::array<uint32_t, 4> tex0{};
+    uint16_t sampler_slots = 0;  // fc3_dk_frame_batch: fetch slots (< 16) the PS samples
   } texturas_previas_;
+  // fc3_dk_frame_family_period: ring recording time per VS/PS pair of one sampled frame.
+  struct FamilyCost { uint64_t ns = 0; uint32_t draws = 0; };
+  std::map<std::pair<uint32_t,uint32_t>, FamilyCost> family_cost_;
+  uint64_t family_frame_ = UINT64_MAX;
   uint64_t texturas_reusadas_ = 0, informe_texturas_reusadas_ = 0;
   // Vertex and index ranges kept across frames (nfsmw_dk_geometria.h, nfsmw_dk_geometria_mb).
   deko::AlmacenGeometria geometria_;

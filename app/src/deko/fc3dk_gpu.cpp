@@ -72,6 +72,8 @@
 #include <rex/x360/peticion.h>
 
 #include "fc3dk_shaders.h"
+#include <rex/x360/deko/constant_banks.h>
+REXCVAR_DECLARE(bool, fc3_dk_frame_batch);
 
 // xxHash reads with memcpy under GCC's strict aliasing (see shaders/ds_shader_library.cpp).
 #undef XXH_FORCE_MEMORY_ACCESS
@@ -472,6 +474,32 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
     }
   }
 
+  // fc3_dk_frame_batch: a run of 16+ words entirely inside the VS/PS/fetch constants (0x4000-0x48BF) is written in
+  // one loop. Same mirror and the same generation rule as WriteRegister (bumped when a value changes; readers only
+  // compare generations for equality); that range has no other side effects in WriteRegister.
+  bool TryConstantBlock(uint32_t index, uint32_t n, const uint8_t* src) {
+#if FC3DK_DEKO3D
+    static const bool batch = REXCVAR_GET(fc3_dk_frame_batch);
+    if (batch && n >= 16 && index >= 0x4000 && uint64_t(index) + n <= 0x48c0) {
+      const unsigned dirty = update_constant_banks(registers_.data(), index, src, n);
+      if (dirty & 1) ++generacion_constantes_vs_;
+      if (dirty & 2) ++generacion_constantes_ps_;
+      if (dirty & 4) ++generacion_fetch_;
+      return true;
+    }
+#endif
+    (void)index; (void)n; (void)src;
+    return false;
+  }
+
+  // The same from the ring: only when the run does not wrap around the end of the ring buffer.
+  bool TryReaderBlock(uint32_t index, uint32_t n, Reader& data) {
+    if (data.mask && uint64_t(data.pos) + n > uint64_t(data.mask) + 1) return false;
+    if (!TryConstantBlock(index, n, data.base + size_t(data.pos) * 4)) return false;
+    data.Skip(n);
+    return true;
+  }
+
   // The guest can see the GPU move on (a fence value written to memory, a scratch register mirrored, an interrupt):
   // from there it may rewrite vertex and index memory the GPU already drew from. Dead Space 2 refills one dynamic
   // vertex buffer for its translucent draws this way, several times a frame at the same address. The renderer keeps
@@ -716,6 +744,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
       case 0: {
         const uint32_t index = packet & 0x7FFF;
         const bool one_register = (packet >> 15) & 0x1;
+        if (!one_register && TryReaderBlock(index, count, data)) break;
         for (uint32_t i = 0; i < count; ++i) {
           WriteRegister(one_register ? index : index + i, data.Read());
         }
@@ -964,6 +993,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         const uint32_t base = ConstantBase(type_index);
         if (base != UINT32_MAX) {
           const uint32_t index = base + (type_index & 0x7FF);
+          if (TryReaderBlock(index, count - 1, data)) break;
           for (uint32_t i = 1; i < count; ++i) {
             WriteRegister(index + i - 1, data.Read());
           }
@@ -975,6 +1005,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         // First word: the register index; the rest is written consecutively.
         if (count < 1) break;
         const uint32_t index = data.Read() & 0xFFFF;
+        if (TryReaderBlock(index, count - 1, data)) break;
         for (uint32_t i = 1; i < count; ++i) {
           WriteRegister(index + i - 1, data.Read());
         }
@@ -990,6 +1021,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         if (base != UINT32_MAX) {
           const uint8_t* source = memory_->TranslatePhysical(address);
           const uint32_t index = base + (type_index & 0x7FF);
+          if (TryConstantBlock(index, n, source)) break;
           for (uint32_t i = 0; i < n; ++i) {
             WriteRegister(index + i, rex::memory::load_and_swap<uint32_t>(source + size_t(i) * 4));
           }

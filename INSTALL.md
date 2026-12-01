@@ -207,7 +207,9 @@ Do not launch through Album/applet mode, which has insufficient memory. No HOME 
   hang. This loopback address is not the owner's network destination. You do not need a logging listener or remote IP.
 - With the Xbox layout, **Switch B confirms** and **Switch A cancels** in-game; the Switch system UI uses **A** to confirm.
 - No music? Enable music in the game's **main menu** options, before loading a game. That option is unavailable once a game is loaded.
-- Measurements came from one overclocked console; they are not a stock-clock performance claim or a recommendation
-  to change clocks. Lighting and texture glitches remain possible.
+- Run the console at maximum clocks for this title: CPU at least 2.0 GHz (preferably 2.2–2.3 GHz), GPU at least
+  1000 MHz, RAM 3000 MHz. The frame rate is limited mostly by CPU clock speed. The first visit to a location stutters
+  while shaders compile; they are saved in `switch/fc3-nx/cache/`. Details: the Performance section of
+  [README.md](README.md). Lighting and texture glitches remain possible.
 
 See [SWITCH-QUICK-GUIDE.md](SWITCH-QUICK-GUIDE.md) for a short usage and troubleshooting reference.

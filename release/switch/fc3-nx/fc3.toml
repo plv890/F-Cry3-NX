@@ -22,6 +22,7 @@ fc3_light_test = 0
 fc3_dk_fetch_misma_posicion = true
 fc3_dk_resueltas_fijas_kb = 1024
 fc3_dk_resueltas_prioridad = true  # 1.0.1: black left hand in caves (sampled small resolves were evicted)
+fc3_dk_niebla_agua_c72 = true  # 1.1: white flash when surfacing (HACK, see CHANGELOG)
 fc3_dk_lecturas_sincronas_minmax = true
 fc3_dk_exp_adjust_rgba8 = true
 nfsmw_dk_envio_parcial = 32

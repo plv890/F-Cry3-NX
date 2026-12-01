@@ -49,6 +49,22 @@ REXCVAR_DEFINE_BOOL(fc3_sonda, false, "fc3 enhancements",
                     "target after every draw and resolve, written as one file (sonda_NN.bin/.txt)");
 REXCVAR_DEFINE_INT32(fc3_dk_resueltas_fijas_kb, 0, "fc3 enhancements",
                      "Resolved textures this small (KiB) are kept over the budget (0 = off)");
+// fc3-switch 2026-12-01 FIX CANDIDATE (black left hand in the cave, F-Cry3-NX 1.0.1; default off = 1.0.0 behaviour):
+// the hand's material shader (PS 1637, s2) multiplies every albedo channel by a 256x512 resolve (0EB7E000 in the cave
+// log) that FC3 resolves once and samples later, the same pattern as the tattoo mask above. Two holes let the budget
+// evict it anyway, after which it is read from guest memory (zeros) and the hand is black:
+//  1. TexturaResuelta never refreshed `uso` of the address's current image (only of resueltas_otras_), although
+//     Resuelta::uso says "last resolved or sampled": a texture sampled every frame but resolved once looked unused and
+//     was the first LRU victim.
+//  2. fc3_dk_resueltas_fijas_kb was all-or-nothing: once the small resolves together passed 64 MiB (cave load:
+//     ~114 MiB of small resolves created), none was protected and the oldest small one went before stale 1280x704
+//     scene resolves.
+// With this on: sampling refreshes `uso`, and over the 64 MiB cap the small ones are evicted only when no larger
+// candidate is left. The budget itself is unchanged (still nfsmw_dk_resueltas_mb). Not a guest-faithful fix: the
+// Completion Track fix is writing evicted resolves back to guest memory.
+REXCVAR_DEFINE_BOOL(fc3_dk_resueltas_prioridad, false, "fc3 enhancements",
+                    "deko3d: sampling counts as use of a resolved texture, and over the 64 MiB cap the small resolves "
+                    "(fc3_dk_resueltas_fijas_kb) are evicted last instead of first");
 REXCVAR_DEFINE_BOOL(fc3_dk_copias_sin_barrera, false, "fc3 enhancements",
                     "deko3d EXPERIMENT: no Fragments barrier between back-to-back independent 3D copies");
 // fc3-switch 2026-11-11 EXPERIMENT (flickering AO dots): the 8888 color -> depth/stencil alias import writes depth
@@ -1314,8 +1330,11 @@ void RenderDk::ExpulsarResueltasViejas(uint32_t base_nueva) {
     for (const auto& par : resueltas_) total_fijas += bytes(par.second) <= fija ? bytes(par.second) : 0;
   }
   const bool proteger = fija && total_fijas <= (uint64_t(64) << 20);
+  // fc3_dk_resueltas_prioridad: over the cap the small ones are still the last choice, not the first (LRU) one.
+  const bool prioridad = fija && REXCVAR_GET(fc3_dk_resueltas_prioridad);
   while (total > presupuesto) {
     auto vieja = resueltas_.end();
+    auto vieja_fija = resueltas_.end();  // the least recently used small one (fc3_dk_resueltas_prioridad)
     for (auto it = resueltas_.begin(); it != resueltas_.end(); ++it) {
       if (proteger && bytes(it->second) <= fija) {
         continue;
@@ -1324,10 +1343,23 @@ void RenderDk::ExpulsarResueltasViejas(uint32_t base_nueva) {
           (frontal_.pendiente && frontal_.resuelta == &it->second)) {
         continue;
       }
-      if (vieja == resueltas_.end() || it->second.uso < vieja->second.uso) vieja = it;
+      auto& candidata = prioridad && bytes(it->second) <= fija ? vieja_fija : vieja;
+      if (candidata == resueltas_.end() || it->second.uso < candidata->second.uso) candidata = it;
+    }
+    if (vieja == resueltas_.end()) {
+      vieja = vieja_fija;
     }
     if (vieja == resueltas_.end()) {
       break;
+    }
+    if (fija && bytes(vieja->second) <= fija) {
+      // Which small resolve goes (the black-hand and black-arm cases were one each): the first 32.
+      static uint32_t avisos_fijas = 0;
+      if (avisos_fijas < 32) {
+        ++avisos_fijas;
+        REXLOG_INFO("[deko3d] resuelta pequena expulsada {:08X} {}x{} (pequenas {} KiB, tope 65536 KiB)", vieja->first,
+                    vieja->second.imagen.ancho, vieja->second.imagen.alto, total_fijas >> 10);
+      }
     }
     total -= bytes(vieja->second);
     ++resueltas_expulsadas_;
@@ -1459,6 +1491,9 @@ const ImagenDk* RenderDk::TexturaResuelta(uint32_t direccion, uint32_t ancho, ui
         return &o->second.imagen;
       }
     }
+  }
+  if (actual && REXCVAR_GET(fc3_dk_resueltas_prioridad)) {
+    it->second.uso = ++uso_resueltas_;  // sampled: in use (ExpulsarResueltasViejas)
   }
   return actual ? &it->second.imagen : nullptr;
 }

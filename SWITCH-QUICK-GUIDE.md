@@ -81,7 +81,9 @@ Your original inputs remain unchanged. Generated patch files are for your own lo
   The release settings otherwise match the installed values.
 - **No music:** enable it in the game's **main menu** options before loading a game. The music option is unavailable
   once a game is loaded.
-- **Visual glitches or low frame rate:** lighting and texture issues remain in this release. Measurements were made
-  on one overclocked console, not across stock-clock hardware. This guide does not recommend changing clocks.
+- **Low frame rate:** set the console to maximum clocks for this title (CPU at least 2.0 GHz, preferably 2.2–2.3 GHz;
+  GPU at least 1000 MHz; RAM 3000 MHz). The CPU clock matters most. Stutter on the first visit to a location is shader
+  compilation; later visits use the saved `switch/fc3-nx/cache/`. See the Performance section of README.md.
+- **Visual glitches:** lighting and texture issues remain in this release.
 - **Replacing an older version:** close the game, back up your installation and saves, and keep the release's
   `fc3.nro`, `fc3dk_shaders.dslib` and `fc3.toml` together. Do not mix files from different builds.

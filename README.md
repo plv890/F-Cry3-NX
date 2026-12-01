@@ -8,6 +8,41 @@ Not affiliated with or endorsed by Ubisoft or Nintendo. Far Cry is a trademark o
 
 **The game disc files and the title update are not included.** You need your own copy of the game and its title update.
 
+## Performance: run the console at maximum clocks
+
+**Low FPS at stock clocks is expected, not a bug.** Please do not open issues about frame rate alone; see below.
+
+This port needs an overclocked console. Set the CPU, GPU and RAM to the highest clocks your console runs stably,
+using a homebrew overclocking tool (for example Horizon OC or sys-clk), for this title in every power mode:
+
+| | Minimum | Tested on the owner's console |
+|---|---|---|
+| CPU | 2.0 GHz, preferably 2.2–2.3 GHz | 2091 MHz; 2295 MHz in a manual run |
+| GPU | 1000 MHz | 1075 MHz |
+| RAM | 3000 MHz (3 GHz) | 3000 MHz |
+
+At about 1228 MHz on the GPU, four of four long test runs on the owner's console crashed or hung, while every run at
+1075 MHz passed, so more GPU clock is not always better. Whether your console reaches these clocks depends on its
+model and setup. Overclocking is at your own risk: it raises heat and battery drain.
+
+Why the CPU matters most:
+
+- The game was compiled for the Xbox 360's 3.2 GHz CPU. On the Switch, every guest instruction plus the work of
+  translating the Xbox 360 GPU command stream (Xenos) to the Switch GPU runs on the Switch CPU cores. The frame rate
+  is limited by CPU **clock speed** (how fast one thread runs) more than by total compute: the render thread and the
+  game's own threads are serial chains of work, so spare cores or GPU headroom do not help much.
+- In our measurements, CPU and GPU each take about 40 ms per frame in busy scenes, and driving is CPU bound.
+  Raising only the GPU clock, or lowering the resolution, gives little.
+- CPU-side optimizations are ongoing. There is no promise of a fixed frame rate or a date.
+
+**First visit stutter is expected.** The first time a location, effect or cutscene is seen, the console compiles
+the shaders it needs, which causes stutter and FPS drops on that first pass. This cannot be avoided in the port. The
+compiled shaders are saved to `switch/fc3-nx/cache/` on the SD card, so later visits run smoother. Do not delete that
+folder unless you are asked to.
+
+When you report a frame-rate problem together with a bug (a crash, a hang, a broken picture), include the clocks
+your console was running at.
+
 ## Screenshots
 
 Captured on a Switch on builds from 12 to 21 November 2026: the picture may differ. The overlay is Status Monitor.
@@ -80,8 +115,9 @@ Owner reports the release setup has been tested on their console; no independent
 
 - Booting, loading saves, open-world gameplay and cutscenes have been reported on one console.
 - A full playthrough has not been independently verified. There is no guaranteed 30 FPS.
-- Measurements on one overclocked console were around 25 FPS with drops below 20; they do not establish stock-clock
-  performance. Other console models and firmwares have not been independently validated.
+- Measurements on one overclocked console (CPU 2091 / GPU 1075 / RAM 3000 MHz) were around 24 FPS on foot and
+  17–20 FPS while driving, with drops below 15. See [Performance](#performance-run-the-console-at-maximum-clocks).
+  Other console models and firmwares have not been independently validated.
 - Known bugs include lighting and texture glitches in some scenes.
 - Music can be turned off by the game's own setting, available only in the main menu options.
 - With the Xbox button layout, **Switch B confirms** and **Switch A cancels** in-game. The Switch system UI uses **A** to confirm.

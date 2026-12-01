@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.0.1 (candidate, not yet released)
+## v1.0.1 (2026-12-01)
 
 Fixes for caves. Status of each item is stated as tested on a Switch or not.
 
@@ -14,7 +14,8 @@ Fixes for caves. Status of each item is stated as tested on a Switch or not.
   back: zeros, a black hand. The same mechanism as the black arm of the opening cutscene (fixed in 1.0.0 by
   `fc3_dk_resueltas_fijas_kb`, which only covered it while all small resolves fitted in 64 MiB). Now sampling counts
   as use, and over that cap small resolves are evicted last. HACK: the faithful fix is to write evicted resolves back
-  to guest memory. NOT YET TESTED on a Switch at the time of writing.
+  to guest memory. Tested on a Switch on 1 December 2026 (NRO 2e690507 + library e241ae00): hand normal in the
+  cave, cave water and weapon drawn.
 - `fc3_dk_sin_estencil_ps`: IDs 1288 and 2508 dropped, the list that was live when R5 was tested on the Switch. 1288 is a
   vertex shader's ID in every library, so this pixel-shader list never matched it. 2508 was dropped together with it
   in the tested settings; whether it is occupied in R5 was not re-checked.

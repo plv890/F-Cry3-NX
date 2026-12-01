@@ -27,12 +27,16 @@ model and setup. Overclocking is at your own risk: it raises heat and battery dr
 
 Why the CPU matters most:
 
-- The game was compiled for the Xbox 360's 3.2 GHz CPU. On the Switch, every guest instruction plus the work of
-  translating the Xbox 360 GPU command stream (Xenos) to the Switch GPU runs on the Switch CPU cores. The frame rate
-  is limited by CPU **clock speed** (how fast one thread runs) more than by total compute: the render thread and the
-  game's own threads are serial chains of work, so spare cores or GPU headroom do not help much.
-- In our measurements, CPU and GPU each take about 40 ms per frame in busy scenes, and driving is CPU bound.
+- The frame rate is limited mainly by how fast a single CPU core runs, not by the number of cores. On the Switch,
+  the recompiled game code and the translation of the Xbox 360 GPU command stream (Xenos) into Switch draw calls both
+  run on the CPU, largely as serial chains of work on a few threads. Every Switch has the same CPU cores, so a higher
+  CPU clock is the main way to speed these threads up.
+- The GPU often waits for the CPU thread that records its draw calls, and driving is the most CPU-bound case.
   Raising only the GPU clock, or lowering the resolution, gives little.
+- Why not just use more cores? Some of the work already runs on worker threads, and splitting the main rendering
+  thread into a two-stage pipeline is being tested. The game issues GPU commands in a strict order, each depending
+  on the state left by the previous one, and it often waits for the GPU, so this work can be split into stages but
+  not simply spread over all cores. The gain is not measured yet.
 - CPU-side optimizations are ongoing. There is no promise of a fixed frame rate or a date.
 
 **First visit stutter is expected.** The first time a location, effect or cutscene is seen, the console compiles

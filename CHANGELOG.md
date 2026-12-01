@@ -1,6 +1,20 @@
 # Changelog
 
-## v1.0.1 (2026-12-01)
+## v1.1.0 (2026-12-01)
+
+Everything listed under v1.0.1 below (that version was never released separately), plus:
+
+- **White screen when surfacing from water.** When the camera crosses the water surface, the above-water part of the
+  picture turned white for 1-2 seconds. The cause is the surfacing haze (pixel shader 1319). It reads the water level
+  from constant c72.x, and in about half of the frames that value arrives as garbage (about 0, sometimes NaN, seen in
+  5 of 9 captured frames). Then its exponential fog term overflows. `fc3_dk_niebla_agua_c72 = true` (new, `dibujos.cpp`,
+  PS 1319 only): when c72.x is not a number or more than 16 units away from the camera height, the last valid water
+  level is used instead. In frames with a valid value nothing changes. HACK: where the garbage comes from (the game or
+  the port) was not investigated; this spot is marked KNOWN SUSPECT for similar water and fog symptoms. Tested on a
+  Switch on 1 December 2026: the white screen is gone and the haze is kept.
+- **Known, not fully fixed:** small white specks can still appear at the water line when surfacing.
+
+## v1.0.1 (2026-12-01, not released separately)
 
 Fixes for caves. Status of each item is stated as tested on a Switch or not.
 
@@ -20,4 +34,4 @@ Fixes for caves. Status of each item is stated as tested on a Switch or not.
   vertex shader's ID in every library, so this pixel-shader list never matched it. 2508 was dropped together with it
   in the tested settings; whether it is occupied in R5 was not re-checked.
 
-Known open issues: white flash when surfacing from cave water; distant black spots (impostor cards).
+Known open issues: distant black spots (impostor cards).

@@ -22,7 +22,9 @@
 #include <xxhash.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
+#include <limits>
 #include <cmath>
 #include <cstring>
 
@@ -88,6 +90,19 @@ REXCVAR_DEFINE_BOOL(fc3_dk_mitades_manual, false, "fc3 enhancements",
 // fc3-switch 2026-11-09 DIAGNOSTIC: logs the texture fetch constants of one PS's samplers ([pstex]), every 40 frames,
 // 30 times (-1 = off).
 REXCVAR_DEFINE_INT32(fc3_log_tex_ps, -1, "fc3 enhancements", "DIAGNOSTIC: PS whose sampler fetch constants are logged");
+// fc3-switch 2026-12-01 HACK (white flood when the camera crosses the water surface): PS 1319 (8C67609AD752E6D6) is
+// the surfacing haze composite. Its water-plane height is c72.x (ray/plane test against the camera height c38.z and
+// belowDepth = c72.x - height in exp2 fog terms). On the Switch c72 is often not the water height when this shader
+// draws (logged: 181.585 in some draws, 0.0032 / 2e-06 / NaN garbage with garbage .yzw in others, camera z ~181.5):
+// with ~0 the above-water rays hit a plane 181 units below, the unclamped exp2 terms overflow and the air part of the
+// frame turns solid white for 1-2 s. Why c72 is stale is NOT known (game or port). When c72.x is not finite or more
+// than fc3_dk_niebla_agua_rango from the camera height, this draw gets the last valid value (else the camera height).
+// KNOWN SUSPECT: guest constants of water/fog effects (PS 1319 c72.x water level, seen 0/NaN in 5/9 snapshots on
+// 2026-12-01); check first on similar white/NaN/overflow symptoms in water/fog/post effects.
+REXCVAR_DEFINE_BOOL(fc3_dk_niebla_agua_c72, false, "fc3 enhancements",
+                    "deko3d HACK: PS 1319 (surfacing haze) draws get a sane water height c72.x when the game's is garbage");
+REXCVAR_DEFINE_DOUBLE(fc3_dk_niebla_agua_rango, 16.0, "fc3 enhancements",
+                      "deko3d HACK: max distance between c72.x and the camera height c38.z accepted as a water height");
 REXCVAR_DEFINE_INT32(fc3_volcado_al_ps, -1, "fc3 enhancements",
                      "DIAGNOSTIC: request a frame dump when this PS (library number) is drawn (3 at most)");
 REXCVAR_DEFINE_INT32(fc3_volcado_al_ps_desde, 0, "fc3 enhancements",
@@ -1691,6 +1706,16 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
           REXLOG_INFO("[pstex] frame {} PS {} s{} tipo {} fetch {:08X} {:08X} {:08X} {:08X} {:08X} {:08X}", fotograma_,
                       n, sm.registro, sm.tipo, f[0], f[1], f[2], f[3], f[4], f[5]);
         }
+        // fc3-switch 2026-12-01 DIAGNOSTIC (white surfacing flood, PS 1319 = 8C67609AD752E6D6): the same draws also log
+        // the PS float constants c0..c127 (fog colour c51, water plane c72, densities c76 sit there), to find which
+        // term of the fog saturates on the Switch. Only with fc3_log_tex_ps set (default -1 = off).
+        std::string s;
+        for (uint32_t k = 0; k < 128 * 4; ++k) {
+          float v;
+          std::memcpy(&v, p.registros + kRegConstantesPs + k, 4);
+          s += fmt::format("{}{:.6g}", k ? (k % 4 ? "," : " | ") : "", v);
+        }
+        REXLOG_INFO("[psconst] frame {} PS {} c0..c127: {}", fotograma_, n, s);
       }
     }
     static uint32_t veces_467 = 0;
@@ -3015,6 +3040,34 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
     dkCmdBufBindIdxBuffer(cmd, indices_de_16 ? DkIdxFormat_Uint16 : DkIdxFormat_Uint32, dir_indices);
   }
   cortar_etapa(4);
+  // fc3_dk_niebla_agua_c72 (see its definition): this draw's PS constants with a sane c72.x.
+  const uint32_t* rps = r + kRegConstantesPs;
+  static std::array<uint32_t, kUboBytesPs / 4> ps_parcheadas;
+  bool ps_parcheado = false;
+  if (ps && ps->numero == 1319 && REXCVAR_GET(fc3_dk_niebla_agua_c72)) {
+    static float ultimo_valido = std::numeric_limits<float>::quiet_NaN();
+    static uint64_t parches = 0, validos = 0;
+    float c72x, camara_z;
+    std::memcpy(&c72x, rps + 72 * 4, 4);
+    std::memcpy(&camara_z, rps + 38 * 4 + 2, 4);
+    const float rango = float(REXCVAR_GET(fc3_dk_niebla_agua_rango));
+    if (std::isfinite(c72x) && std::isfinite(camara_z) && std::fabs(c72x - camara_z) <= rango) {
+      ultimo_valido = c72x;
+      ++validos;
+    } else if (std::isfinite(camara_z)) {
+      const float nuevo =
+          std::isfinite(ultimo_valido) && std::fabs(ultimo_valido - camara_z) <= rango ? ultimo_valido : camara_z;
+      std::memcpy(ps_parcheadas.data(), rps, kUboBytesPs);
+      std::memcpy(ps_parcheadas.data() + 72 * 4, &nuevo, 4);
+      rps = ps_parcheadas.data();
+      ps_parcheado = true;
+      const uint64_t n = ++parches;
+      if (n <= 20 || (n % 300) == 0) {
+        REXLOG_INFO("[niebla1319] frame {} c72.x {} -> {} (camera z {}, patched {}, valid {}) HACK", fotograma_, c72x,
+                    nuevo, camara_z, n, validos);
+      }
+    }
+  }
   const bool por_diferencias = REXCVAR_GET(nfsmw_dk_constantes_por_diferencias);  // read each time: the game can switch it (ds2 safe mode)
   if (por_diferencias && !es_cielo) {
     constexpr uint32_t kBloqueCompartidas = 512;  // dkCmdBufPushConstants wants the block size in 256-byte steps
@@ -3028,8 +3081,8 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
       }
       std::memcpy(v.cpu, r + kRegConstantesVs, kUboBytesVs);
       std::memcpy(sombra_vs_.data(), r + kRegConstantesVs, kUboBytesVs);
-      std::memcpy(f.cpu, r + kRegConstantesPs, kUboBytesPs);
-      std::memcpy(sombra_ps_.data(), r + kRegConstantesPs, kUboBytesPs);
+      std::memcpy(f.cpu, rps, kUboBytesPs);
+      std::memcpy(sombra_ps_.data(), rps, kUboBytesPs);
       std::memcpy(c.cpu, compartidas, sizeof(compartidas));
       std::memcpy(sombra_compartidas_.data(), compartidas, sizeof(compartidas));
       bloque_vs_ = v.gpu;
@@ -3056,8 +3109,11 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
           bloque_ps_generacion_ = p.generacion_constantes_ps;
           bloque_ps_cubierto_ = 0;
         }
+        if (ps_parcheado) {
+          bloque_ps_cubierto_ = 0;  // diff the patched copy against what the GPU block holds
+        }
         if (bytes_ps > bloque_ps_cubierto_) {
-          registros_empujados_ += EmpujarDiferencias(cmd, bloque_ps_, kUboBytesPs, r + kRegConstantesPs,
+          registros_empujados_ += EmpujarDiferencias(cmd, bloque_ps_, kUboBytesPs, rps,
                                                      sombra_ps_.data(), bloque_ps_cubierto_, bytes_ps, empujes_);
           bloque_ps_cubierto_ = bytes_ps;
         }
@@ -3096,12 +3152,12 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
     constantes_vs_generacion_ = p.generacion_constantes_vs;
     constantes_vs_bytes_ = bytes_vs;
   }
-  if (ps && (constantes_ps_generacion_ != p.generacion_constantes_ps || bytes_ps > constantes_ps_bytes_)) {
+  if (ps && (ps_parcheado || constantes_ps_generacion_ != p.generacion_constantes_ps || bytes_ps > constantes_ps_bytes_)) {
     const deko::Subida s = nucleo_.Reservar(std::max(bytes_ps, kUboBytesPs), DK_UNIFORM_BUF_ALIGNMENT);
     if (!s) {
       return Rechazar(13, "sin sitio en el anillo de subida");
     }
-    std::memcpy(s.cpu, r + kRegConstantesPs, bytes_ps);
+    std::memcpy(s.cpu, rps, bytes_ps);
     constantes_ps_gpu_ = s.gpu;
     constantes_ps_generacion_ = p.generacion_constantes_ps;
     constantes_ps_bytes_ = bytes_ps;
@@ -3130,6 +3186,11 @@ bool RenderDk::Dibujar(const PeticionDibujo& p) {
     dkCmdBufBindUniformBuffer(cmd, DkStage_Fragment, 2, compartidas_gpu_, kUboBytesCompartidas);
     g_.ubo[2] = compartidas_gpu_;
   }
+  }
+  if (ps_parcheado) {
+    // The GPU copy now holds the patched c72: the next draw must compare/upload again from the guest registers.
+    bloque_ps_cubierto_ = 0;
+    constantes_ps_generacion_ = UINT64_MAX;
   }
 
   // --- The draw

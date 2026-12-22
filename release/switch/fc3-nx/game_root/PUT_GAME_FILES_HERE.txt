@@ -1,3 +1,6 @@
-Extract your own Xbox 360 ISO, then copy the extracted game files and folders here.
-Do not copy the ISO itself. default.xex must be directly inside game_root/.
-Keep the game's .dat and .fat archives intact. See INSTALL.md at the repository root.
+Optional since v1.6. The port can run directly from an intact ISO placed beside fc3.nro;
+a valid ISO takes priority over this folder.
+
+Legacy layout: extract your own Xbox 360 ISO, then copy the extracted game files and folders here.
+default.xex must be directly inside game_root/. Keep the game's .dat and .fat archives intact.
+See INSTALL.md at the repository root.

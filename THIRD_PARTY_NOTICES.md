@@ -160,3 +160,9 @@ provide a game license or authorize redistribution of the original game.
 Far Cry and Ubisoft are trademarks of Ubisoft. Nintendo Switch is a trademark
 of Nintendo. Xbox, Xbox 360 and Xbox Live are trademarks of Microsoft. This
 project is not affiliated with or endorsed by Ubisoft, Nintendo or Microsoft.
+
+
+## Startup loading screen fonts (v1.6a+)
+
+- **Russo One** — Copyright (c) 2011, Jovanny Lemonad, licensed under the **SIL Open Font License 1.1** (`licenses/Russo-One-OFL-1.1.txt` in the release archive).
+- **PT Sans Narrow** — Copyright (c) 2009–2010, ParaType, licensed under the **SIL Open Font License 1.1** (`licenses/PT-Sans-Narrow-OFL-1.1.txt` in the release archive).

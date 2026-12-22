@@ -1,6 +1,6 @@
 # F-Cry3-NX
 
-Version v1.2
+Version v1.6a
 
 An unofficial, non-commercial port of the Xbox 360 version of Far Cry 3 to the Nintendo Switch, made by static
 recompilation with [ReXGlue](https://github.com/rexglue/rexglue-sdk) and drawn with a deko3d renderer. It is not an emulator.
@@ -63,42 +63,33 @@ Captured on a Switch on builds from 12 to 21 November 2026: the picture may diff
 ## Download and install
 
 Download from [F-Cry3-NX Releases](https://github.com/plv890/F-Cry3-NX/releases).
-The package is named `F-Cry3-NX-v1.2.zip`. Keep the documented `switch/fc3-nx/` SD paths unchanged.
+The package is named `F-Cry3-NX-v1.6a.zip`. Keep the documented `switch/fc3-nx/` SD paths unchanged.
 
-The archive contains:
+**Far Cry 3 runs directly from an Xbox 360 ISO** (since v1.6) and includes a **native startup loading screen with built-in GitHub auto-updates** (since v1.6a). No need to extract the disc or transfer the full game directory.
+
+1. Unzip `F-Cry3-NX-v1.6a.zip` and copy its `switch` folder to the SD card root.
+2. Add just two files of your own beside `fc3.nro` — the intact Xbox 360 `.iso` (any `.iso` filename) and the original Title Update 5 package (`tu00000004_00000000`). Both must match Media ID `003B8D49` (Title ID `5553088C`, disc XEX version `0.0.0.4`). Neither is included.
+3. Launch hbmenu in application mode (commonly by holding **R** while launching a game), then select Far Cry 3. Do not use Album/applet mode.
 
 ```text
-prepare_update.py
-README.md
-INSTALL.md
-SWITCH-QUICK-GUIDE.md
-LICENSE
-THIRD_PARTY_NOTICES.md
-licenses/
-SHA256SUMS.txt
-switch/fc3-nx/
+sdmc:/switch/fc3-nx/
   fc3.nro
-  fc3dk_shaders.dslib
   fc3.toml
+  fc3dk_shaders.dslib
+  Far Cry 3 (Europe, Asia) (En,Pl,Ru).iso
+  tu00000004_00000000
 ```
 
-Game disc files, title update payloads, saves and a HOME forwarder are not bundled.
+The port reads the ISO in place and prepares TU5 automatically on first launch (the TU5 package can also go in `update/`). Use storage that accepts files larger than 4 GiB for a single ISO (FAT32 cannot hold the full image as one file). Existing extracted `game_root/` installations and manually prepared `update/` folders still work; a valid ISO takes priority over `game_root/`.
 
-1. Extract the release archive on your PC and copy its `switch` folder to the SD card root.
-2. Create `switch/fc3-nx/game_root/` and `switch/fc3-nx/update/` if needed.
-3. Extract your own Xbox 360 ISO with an Xbox 360-compatible extraction tool, then **copy the extracted tree's contents**
-   into `game_root/`, with `default.xex` directly inside it. Copying the `.iso`, or only unpacking an outer ZIP to get
-   an ISO, does not work. Open-source examples: **extract-xiso (XboxDev)** or **xdvdfs-cli (antangelo)**;
-   extraction commands and Windows terminal steps are in [INSTALL.md](INSTALL.md). 7-Zip is suitable for the outer
-   ZIP/7z archive, not a replacement for this step. Keep `.dat`/`.fat` archives intact; do not unpack them. `$SystemUpdate` is unnecessary.
-4. Put your extracted `default.xex` and Title Update 5 file `tu00000004_00000000` beside the archive-root
-   `prepare_update.py` on your PC, then run `python prepare_update.py` without path arguments. It creates an `update/`
-   folder beside itself. Copy its `patch.dat` and `patch.fat` into `switch/fc3-nx/update/` on the SD, not into `game_root/`.
-   Do not redistribute these generated files.
-5. Launch hbmenu in application mode (commonly by holding **R** while launching a game), then select Far Cry 3.
-   Do not use Album/applet mode.
+### Built-in GitHub updates (v1.6a+)
 
-Full instructions and hashes: [INSTALL.md](INSTALL.md). Everyday use: [SWITCH-QUICK-GUIDE.md](SWITCH-QUICK-GUIDE.md).
+- On startup, a Far Cry 3-styled loading screen appears (~0.2 s to first frame, following your Switch system language: English / Russian) and checks `plv890/F-Cry3-NX` releases in the background (exits in <1 ms offline / airplane mode).
+- Hold **Y** during startup to open the update menu. When a newer release is available, press **A** to download, verify SHA-256, and install `fc3.nro` (and shaders only if changed) directly on the Switch.
+- Your `fc3.toml` settings and game saves are never modified, and the previous `fc3.nro` is backed up as `fc3.nro.prev`.
+- Both features can be toggled in `fc3.toml` (above `[input_p1]`): `fc3_loading_screen = true` and `fc3_check_updates = true`.
+
+Full instructions and hashes: [INSTALL.md](INSTALL.md). Everyday use: [SWITCH-QUICK-GUIDE.md](SWITCH-QUICK-GUIDE.md). History: [CHANGELOG.md](CHANGELOG.md).
 
 ## Supported game
 

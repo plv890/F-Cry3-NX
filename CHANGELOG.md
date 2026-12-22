@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.6a (2026-12-22)
+
+- **Native startup loading screen (Far Cry 3 style):** procedural symmetric Rorschach deep-cyan backdrop, distressed `Russo One` + `PT Sans Narrow Bold` typography (SIL OFL 1.1, zero Ubisoft assets), automatic English/Russian system language detection, ~0.2 s time to first frame, seamless transition on first real game frame (`dibujados_ > 0`), and asynchronous GPU memory release (0 bytes residual, 0% FPS impact). Toggle via `fc3_loading_screen` in `fc3.toml`.
+- **Built-in GitHub updater:** non-blocking background check against `plv890/F-Cry3-NX` releases (<1 ms offline via `nifm`), hold **Y** during startup to open the Far Cry 3-styled update dialog, circular progress indicator, native Switch TLS + hardware SHA-256 verification + `zlib` ZIP extraction, atomic `.prev` backup, never touches `fc3.toml` or saves, clean process exit after install. Toggle via `fc3_check_updates` in `fc3.toml`.
+
+## v1.6 (2026-12-22)
+
+- **Direct Xbox 360 ISO support:** reads intact `.iso` images directly in place without extracting `game_root/` (existing `game_root/` and `game_root.nxpack` setups remain supported; a valid ISO takes priority).
+- **Automatic Title Update 5 preparation:** detects `tu00000004_00000000` beside `fc3.nro` or in `update/` and prepares `update/patch.dat` + `patch.fat` automatically on first launch while preserving existing manually prepared patch files.
+
+## v1.5 (2026-12-09)
+
+- **Major CPU & GPU optimization pack:** in-shader `exp_adjust` (shader library R5+N7 v2, 2,757 entries), HDR `R11G11B10F` path, NEON constant-bank & linear IB dispatch (`fc3_dk_pm4_opt2 = 5`), geometry trust cache with 2D UI protection (`nfsmw_dk_geometria_confianza = 6`, `fc3_dk_geo_confianza_min_kb = 4`), safe color-compression rules, clean zero-telemetry release `fc3.toml`, and `avcodec` lock safety (v1.5a).
+
 ## v1.2 (2026-12-01)
 
 - **Performance:** new `fc3_dk_frame_batch` (on in the release TOML) skips repeated ring-thread preparation for draws

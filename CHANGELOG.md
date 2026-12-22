@@ -1,5 +1,38 @@
 # Changelog
 
+## v1.6 (2026-12-22)
+
+- **Direct ISO support.** The port reads an intact Xbox 360 ISO (any `.iso` filename) placed beside `fc3.nro`, in
+  place. Extracting the disc into `game_root/` is no longer needed. A valid ISO takes priority over `game_root/`;
+  existing extracted installations still work. Keep one compatible ISO in the folder. A single ISO is larger than
+  4 GiB, so it needs storage that accepts such files (FAT32 does not).
+- **Automatic Title Update 5 preparation.** Put the original package `tu00000004_00000000` beside `fc3.nro` or in
+  `update/`. On first launch the port writes `update/patch.dat`, `update/patch.fat` and `update/patch.source` (package
+  name and size). If both patch files already exist without `patch.source`, they are kept and the package is skipped.
+  `prepare_update.py` is now an optional legacy utility.
+- Updated since 1.5: only `fc3.nro`. `fc3dk_shaders.dslib` and `fc3.toml` are the same as in 1.5.
+- Tested: the console test loaded a save directly from the ISO with an existing TU5 folder. Automatic TU5 preparation
+  on a clean SD card was **not** verified in that run.
+- Source: the ISO reader is not yet in this repository's source tree; it is only in the release binary.
+
+## v1.5 (2026-12-08)
+
+Performance release for native 720p. Source of these changes is not yet in this repository.
+
+- **Periodic stutters removed:** the full geometry-cache sweep every 128 frames was replaced with incremental
+  per-frame sweeping and O(1) eviction, removing regular 18-25 ms hitches and improving menu input response.
+- **CPU command and draw pipeline:** PM4 constant-bank updates vectorized with ARM64 NEON; fast linear dispatch path for
+  indirect command buffers; single-pass NEON `XXH3` in the geometry cache, 3D-only confidence skipping for large static
+  meshes (2D UI buffers are still checked every frame) and an extended dynamic-buffer bypass; cheaper texture upload
+  checks and `RenderDk::Dibujar` hot-loop state/cvar handling.
+- **GPU and memory bandwidth (no resolution drop):** `exp_adjust` scaling moved into the FXAA, HDR composite and
+  13-tap bloom shaders, removing 4 full-screen 1280x704 copies per frame (about 2.1 ms GPU); 7e3 HDR colour targets
+  switched to `RG11B10_Float` (4 B/px instead of 8) with hardware colour compression on large non-readback HDR
+  targets; lighter stencil import passes.
+- Release configuration: telemetry, stack profiling and frame dumps are off by default.
+- Updated since 1.2: `fc3.nro`, `fc3dk_shaders.dslib` (3 post-process shaders) and `fc3.toml`. The 3 updated shaders
+  compile once on first launch (about 0.5 s) and are cached on the SD card.
+
 ## v1.2 (2026-12-01)
 
 - **Performance:** new `fc3_dk_frame_batch` (on in the release TOML) skips repeated ring-thread preparation for draws

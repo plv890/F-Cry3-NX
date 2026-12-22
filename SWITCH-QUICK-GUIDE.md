@@ -1,67 +1,41 @@
-# F-Cry3-NX — Far Cry 3 on Nintendo Switch quick guide
+# F-Cry3-NX v1.6 quick guide
 
-## Before you start
+**Far Cry 3 now runs directly from an Xbox 360 ISO.** No need to extract the disc or transfer the full game directory.
 
-This guide is for **v1.2** (`F-Cry3-NX-v1.2.zip`).
-Owner reports the release setup has been tested on their console; no independent clean-install validation across other hardware.
-A full playthrough has not been independently verified; 30 FPS is not guaranteed.
-
-Follow [INSTALL.md](INSTALL.md) for the supported game hashes and complete installation steps. You need your own
-Xbox 360 game (Media ID `003B8D49`, `default.xex` version `0.0.0.4`) and matching Title Update 5.
-Game disc files, update payloads, saves and a HOME forwarder are not included.
-
-## What goes where
-
-On your PC, extract the release archive. Its root includes `prepare_update.py`, the English guides, license notices
-and `SHA256SUMS.txt`. Copy its `switch` folder to the SD card root, then add your own game and update files:
-
-| SD path | Purpose |
-|---|---|
-| `switch/fc3-nx/fc3.nro` | Port executable |
-| `switch/fc3-nx/fc3dk_shaders.dslib` | Matching shader library; keep beside the NRO |
-| `switch/fc3-nx/fc3.toml` | Release settings |
-| `switch/fc3-nx/game_root/` | Your extracted disc files, with `default.xex` directly inside |
-| `switch/fc3-nx/update/` | Your locally prepared `patch.dat` and `patch.fat` |
-| `switch/fc3-nx/fc3/` | Local profiles and saves created during use; back these up |
-
-Create `game_root/` and `update/` if needed; their contents are not bundled.
-
-**An ISO is not a ready-to-copy game folder.** Extract it with an Xbox 360-compatible tool, then copy the extracted
-file tree's contents into `game_root/`. Merely unpacking an outer ZIP to obtain the ISO is not enough.
-Open-source options include **extract-xiso (XboxDev)** and **xdvdfs-cli (antangelo)**; choose one. Windows PowerShell
-examples, with the chosen executable and your ISO in the current folder:
-
-```powershell
-.\extract-xiso.exe -x "Far Cry 3.iso" -d "FC3-extracted"
-```
-
-Or, instead:
-
-```powershell
-.\xdvdfs.exe unpack "Far Cry 3.iso" "FC3-extracted"
-```
-
-Replace the example ISO filename with your own. Copy the **contents** of `FC3-extracted`, not that enclosing folder,
-so the executable ends up at `game_root/default.xex`. 7-Zip can unpack an outer ZIP/7z but is not a replacement for
-this Xbox 360 filesystem extraction step. See [INSTALL.md](INSTALL.md) for terminal setup and checks.
-Keep the `.dat` and `.fat` archives intact, preserving subfolders such as `worlds/`. Do not unpack those archives.
-`$SystemUpdate` is not needed.
-
-Put your extracted `default.xex` and Title Update 5 file `tu00000004_00000000` beside `prepare_update.py` on your PC.
-Run it without path arguments:
+1. Unzip `F-Cry3-NX-v1.6.zip` and copy its `switch` folder to the SD card root.
+2. Add just two files of your own beside `fc3.nro` — the intact ISO (any `.iso` filename) and the original Title Update 5 package. Both must match Media ID `003B8D49` (Title ID `5553088C`, disc XEX version `0.0.0.4`). Neither is included.
+3. Launch Far Cry 3 through hbmenu in full-memory application mode.
 
 ```text
-python prepare_update.py
+sdmc:/switch/fc3-nx/
+  fc3.nro
+  fc3.toml
+  fc3dk_shaders.dslib
+  Far Cry 3 (Europe, Asia) (En,Pl,Ru).iso
+  tu00000004_00000000
 ```
 
-It finds the inputs beside itself, not in the terminal's working directory, and writes `update/patch.dat` and
-`update/patch.fat` beside itself. Missing inputs are listed clearly. Copy the output pair into
-`sdmc:/switch/fc3-nx/update/`, not inside `game_root/`. Existing output patch files are replaced on each run.
-Do not apply `default.xexp`.
+The port reads the ISO in place and prepares TU5 automatically on first launch. The TU5 package can also go in `update/`. Use storage that accepts files larger than 4 GiB for a single ISO. FAT32 cannot hold the full image as one file.
 
-For optional Switch-style prompts, also put your own `common.dat` and `common.fat` beside `default.xex`, then run
-`python prepare_update.py --icons`. Explicit input/output paths remain available; see [INSTALL.md](INSTALL.md).
-Your original inputs remain unchanged. Generated patch files are for your own local use, not distribution.
+**Upgrading from v1.5?** Close the game and back up your saves. Only `fc3.nro` changed among the three port files. Existing extracted installations still work. A valid ISO takes priority over `game_root/`, and existing manually prepared TU5 files are kept.
+
+## Created automatically
+
+On a fresh installation with a matching TU5 package, the port adds these entries under `sdmc:/switch/fc3-nx/`.
+
+```text
+update/
+  patch.dat
+  patch.fat
+  patch.source
+cache/
+```
+
+`patch.source` records the package name and size. If both patch files already exist without this marker, the port preserves them and skips the package. The shader cache fills as you play.
+
+Keep one compatible ISO in the folder. If the game fails to start, verify the transfer and the disc edition. Unpack outer ZIP or 7z archives before copying. Leave the ISO and TU5 package intact. The included legacy utility `prepare_update.py` is optional.
+
+The console test loaded a save directly from the ISO with an existing TU5 folder. Automatic TU5 preparation on a clean SD card was not verified in that run.
 
 ## Launch and controls
 
@@ -73,9 +47,6 @@ Your original inputs remain unchanged. Generated patch files are for your own lo
 
 ## Quick troubleshooting
 
-- **Game files not found / disc error:** check that `game_root/default.xex` exists directly at that path, not inside
-  another folder, and that the full extracted tree was copied. Check both `update/patch.dat` and `update/patch.fat`.
-  Verify the edition and hashes in [INSTALL.md](INSTALL.md); an ISO's filename is not proof of compatibility.
 - **Profile-login hang:** retain the supplied `log_network = "127.0.0.1:28771"` setting. This build needs a nonempty
   value for socket initialization. Loopback is not the owner's network destination; no listener or remote IP is needed.
   The release settings otherwise match the installed values.

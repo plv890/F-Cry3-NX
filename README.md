@@ -1,12 +1,23 @@
 # F-Cry3-NX
 
-Version v1.2
+Version v1.6
 
 An unofficial, non-commercial port of the Xbox 360 version of Far Cry 3 to the Nintendo Switch, made by static
 recompilation with [ReXGlue](https://github.com/rexglue/rexglue-sdk) and drawn with a deko3d renderer. It is not an emulator.
 Not affiliated with or endorsed by Ubisoft or Nintendo. Far Cry is a trademark of Ubisoft.
 
 **The game disc files and the title update are not included.** You need your own copy of the game and its title update.
+
+## What's new in 1.6
+
+- **Runs directly from an Xbox 360 ISO.** Put your intact `.iso` beside `fc3.nro`; extracting the disc into
+  `game_root/` is no longer needed.
+- **Title Update 5 is prepared on the Switch.** Put the original `tu00000004_00000000` package beside `fc3.nro` (or in
+  `update/`); on first launch the port writes `update/patch.dat` and `patch.fat` itself. Running `prepare_update.py`
+  on a PC is now optional.
+- Older installations keep working: a valid ISO takes priority over `game_root/`, and manually prepared TU5 files are kept.
+- Includes the 1.5 performance release (no periodic stutters from the geometry cache, faster command and draw
+  pipeline, lighter HDR targets and post-processing). Full history: [CHANGELOG.md](CHANGELOG.md).
 
 ## Performance: run the console at maximum clocks
 
@@ -62,43 +73,28 @@ Captured on a Switch on builds from 12 to 21 November 2026: the picture may diff
 
 ## Download and install
 
-Download from [F-Cry3-NX Releases](https://github.com/plv890/F-Cry3-NX/releases).
-The package is named `F-Cry3-NX-v1.2.zip`. Keep the documented `switch/fc3-nx/` SD paths unchanged.
+Download `F-Cry3-NX-v1.6.zip` from [F-Cry3-NX Releases](https://github.com/plv890/F-Cry3-NX/releases) and check it against its `.sha256` file.
 
-The archive contains:
+**Far Cry 3 now runs directly from an Xbox 360 ISO.** No need to extract the disc or transfer the full game directory.
+
+1. Unzip `F-Cry3-NX-v1.6.zip` and copy its `switch` folder to the SD card root.
+2. Add just two files of your own beside `fc3.nro` — the intact ISO (any `.iso` filename) and the original Title Update 5 package. Both must match Media ID `003B8D49` (Title ID `5553088C`, disc XEX version `0.0.0.4`). Neither is included.
+3. Launch Far Cry 3 through hbmenu in full-memory application mode.
 
 ```text
-prepare_update.py
-README.md
-INSTALL.md
-SWITCH-QUICK-GUIDE.md
-LICENSE
-THIRD_PARTY_NOTICES.md
-licenses/
-SHA256SUMS.txt
-switch/fc3-nx/
+sdmc:/switch/fc3-nx/
   fc3.nro
-  fc3dk_shaders.dslib
   fc3.toml
+  fc3dk_shaders.dslib
+  Far Cry 3 (Europe, Asia) (En,Pl,Ru).iso
+  tu00000004_00000000
 ```
 
-Game disc files, title update payloads, saves and a HOME forwarder are not bundled.
+The port reads the ISO in place and prepares TU5 automatically on first launch. The TU5 package can also go in `update/`. Use storage that accepts files larger than 4 GiB for a single ISO. FAT32 cannot hold the full image as one file.
 
-1. Extract the release archive on your PC and copy its `switch` folder to the SD card root.
-2. Create `switch/fc3-nx/game_root/` and `switch/fc3-nx/update/` if needed.
-3. Extract your own Xbox 360 ISO with an Xbox 360-compatible extraction tool, then **copy the extracted tree's contents**
-   into `game_root/`, with `default.xex` directly inside it. Copying the `.iso`, or only unpacking an outer ZIP to get
-   an ISO, does not work. Open-source examples: **extract-xiso (XboxDev)** or **xdvdfs-cli (antangelo)**;
-   extraction commands and Windows terminal steps are in [INSTALL.md](INSTALL.md). 7-Zip is suitable for the outer
-   ZIP/7z archive, not a replacement for this step. Keep `.dat`/`.fat` archives intact; do not unpack them. `$SystemUpdate` is unnecessary.
-4. Put your extracted `default.xex` and Title Update 5 file `tu00000004_00000000` beside the archive-root
-   `prepare_update.py` on your PC, then run `python prepare_update.py` without path arguments. It creates an `update/`
-   folder beside itself. Copy its `patch.dat` and `patch.fat` into `switch/fc3-nx/update/` on the SD, not into `game_root/`.
-   Do not redistribute these generated files.
-5. Launch hbmenu in application mode (commonly by holding **R** while launching a game), then select Far Cry 3.
-   Do not use Album/applet mode.
+**Upgrading from v1.5?** Close the game and back up your saves. Only `fc3.nro` changed among the three port files. Existing extracted installations still work. A valid ISO takes priority over `game_root/`, and existing manually prepared TU5 files are kept.
 
-Full instructions and hashes: [INSTALL.md](INSTALL.md). Everyday use: [SWITCH-QUICK-GUIDE.md](SWITCH-QUICK-GUIDE.md).
+See [INSTALL.md](INSTALL.md) for checksums and first launch details. Everyday use and troubleshooting: [SWITCH-QUICK-GUIDE.md](SWITCH-QUICK-GUIDE.md).
 
 ## Supported game
 
@@ -125,11 +121,14 @@ Owner reports the release setup has been tested on their console; no independent
 - Known bugs include lighting and texture glitches in some scenes.
 - Music can be turned off by the game's own setting, available only in the main menu options.
 - With the Xbox button layout, **Switch B confirms** and **Switch A cancels** in-game. The Switch system UI uses **A** to confirm.
-- The release NRO and shader library match the installed binaries; full SHA-256 values are in [INSTALL.md](INSTALL.md).
+- Full SHA-256 values for the port files are in [INSTALL.md](INSTALL.md).
 - The supplied configuration matches the installed values except `log_network = "127.0.0.1:28771"`.
   Keep this nonempty: this build needs it for socket initialization. Loopback is not the owner's network destination;
   no listener or remote IP is required.
-- The source in this repository is close to the released build but not identical to it.
+- The source in this repository is close to the released build but not identical to it. It does not yet contain
+  the 1.5 performance changes or the 1.6 direct ISO reader; those exist only in the release binaries for now.
+- Automatic TU5 preparation on a clean SD card was not verified in the 1.6 console test (that run used an existing
+  TU5 folder).
 
 ## Contents
 

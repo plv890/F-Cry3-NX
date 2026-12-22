@@ -1,3 +1,23 @@
+# v1.5 performance optimizations (verified on Switch, zero telemetry/dumps)
+fc3_dk_geo_opt = 7
+fc3_dk_pm4_opt = 7
+fc3_dk_pm4_opt2 = 5
+fc3_dk_tex_opt = 7
+fc3_dk_dibujar_opt = 7
+fc3_dk_cpu_pack = 7
+nfsmw_dk_geometria_confianza = 6
+fc3_dk_geo_confianza_min_kb = 4
+fc3_dk_geo_volatile_frames = 120
+fc3_dk_color_a_z_bits = 207
+fc3_dk_color_a_z_bits_media = 207
+fc3_dk_color_a_z_ligero = true
+fc3_dk_compresion_color_todos = true
+fc3_dk_exp_adjust_rgba8_8bits = true
+fc3_dk_exp_adjust_shader = true
+fc3_dk_hdr_r11g11b10f = true
+fc3_dk_sombras_cascada_mitad = 0
+fc3_dk_frame_trace = 0
+
 # Example settings. Keep log_network set (see INSTALL.md).
 fc3_dk_water_vs_texture = true
 fc3_dump_tower_materials = false
@@ -64,7 +84,7 @@ log_level = "error"
 fc3_guest_lock_spin = 256
 fc3_guest_msr_lockfree = true
 fc3_dk_sesgo_pitch = 960
-fc3_dk_copias_sin_barrera = false
+fc3_dk_copias_sin_barrera = true
 fc3_dk_copiar_alto_usado = true
 fc3_dk_indices_alineados = false
 fc3_dk_stride0 = false
